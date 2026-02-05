@@ -3,7 +3,6 @@
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.95+-green.svg)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-lightgrey.svg)
-![License](https://img.shields.io/badge/License-MIT-orange.svg)
 
 A minimal, robust **agentic workflow runner**. Create workflows composed of ordered steps, execute them in the background, and let the system handle LLM calls, validation, and retries.
 
@@ -207,20 +206,5 @@ The system uses a persistent SQLite database (`workflow.db`) with the following 
 * Pass/Fail status
 * Token usage & Cost (USD)
 * Timestamps
-
-
-
----
-
-## 🗺 Roadmap
-
-* [x] Basic CRUD for Workflows and Steps
-* [x] Background execution engine
-* [x] Retry logic & Validation criteria
-* [x] Token & Cost tracking per attempt
-* [ ] Enforce `budget_cap_usd` logic
-* [ ] Implement "Pause & Resume" for manual human intervention
-* [ ] Add selectable context modes (e.g., `none`, `last_step_only`, `full_history`)
-* [ ] User Authentication
 
 ```
