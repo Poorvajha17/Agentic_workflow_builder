@@ -1,0 +1,602 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agentic Workflow Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div class="min-h-screen">
+    <!-- Top bar -->
+    <header class="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-9 w-9 rounded-xl bg-slate-900 text-white grid place-items-center font-bold">A</div>
+          <div>
+            <div class="text-lg font-semibold leading-tight">Agentic Workflow Builder</div>
+            <div class="text-xs text-slate-500">Backend: <span class="font-mono" id="baseText">http://127.0.0.1:8000</span></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRefresh" class="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm">
+            Refresh
+          </button>
+
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-12 gap-5">
+      <!-- Sidebar -->
+      <aside class="col-span-12 lg:col-span-4 xl:col-span-3">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold">Workflows</h2>
+            <span id="wfCount" class="text-xs text-slate-500"></span>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="wfName" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                   placeholder="New workflow name" />
+            <button id="btnCreateWf" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm">
+              Create
+            </button>
+          </div>
+
+          <div class="mt-4">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">List</div>
+              <div class="text-xs text-slate-500">Click to open</div>
+            </div>
+            <div id="workflowList" class="space-y-2"></div>
+            <div id="wfEmpty" class="hidden text-sm text-slate-500 py-6 text-center">
+              No workflows yet. Create one.
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold">Selected</h2>
+            <span id="selectedBadge" class="text-xs px-2 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700">none</span>
+          </div>
+
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <button id="btnRun" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+              Run
+            </button>
+            <button id="btnLoadRuns" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+              Runs
+            </button>
+          </div>
+
+          <div class="mt-4" id="runsBox"></div>
+        </div>
+      </aside>
+
+      <!-- Main panel -->
+      <section class="col-span-12 lg:col-span-8 xl:col-span-9">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold">Steps</h2>
+              <p class="text-sm text-slate-500">Edit steps in order. Add, update, delete. Criteria controls step completion.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnToggleView" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm">
+                Toggle View
+              </button>
+              <button id="btnReloadDetails" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                Reload
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-5" id="stepsBox">
+            <div class="text-sm text-slate-500">No workflow selected.</div>
+          </div>
+        </div>
+
+        <!-- Editor -->
+        <div class="mt-5 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 id="editorTitle" class="text-lg font-semibold">Add Step</h2>
+              <p class="text-sm text-slate-500">Fill details and save. Steps are appended in order.</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnCancelEdit" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm">
+                Cancel
+              </button>
+              <button id="btnSaveStep" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                Add Step
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Model</label>
+              <select id="stepModel" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300">
+                <option value="kimi-k2p5">kimi-k2p5</option>
+                <option value="kimi-k2-instruct-0905">kimi-k2-instruct-0905</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Max retries</label>
+              <input id="maxRetries" type="number" min="1" max="10" value="2"
+                     class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300"/>
+            </div>
+
+            <div class="lg:col-span-2">
+              <label class="text-xs font-semibold text-slate-600">Prompt</label>
+              <textarea id="stepPrompt" rows="5"
+                        class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                        placeholder="What should the agent do?"></textarea>
+              <div class="text-xs text-slate-500 mt-1">Tip: be explicit about required output format.</div>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Completion criteria type</label>
+              <select id="criteriaType" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300">
+                <option value="contains">contains</option>
+                <option value="regex">regex</option>
+                <option value="json_valid">json_valid</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Criteria value</label>
+              <input id="criteriaValue"
+                     class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                     placeholder="keyword / regex (empty for json_valid)"/>
+              <div id="criteriaHint" class="text-xs text-slate-500 mt-1"></div>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <pre id="msgBox" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 overflow-auto"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script>
+const BASE = "http://127.0.0.1:8000";
+let selectedWorkflowId = null;
+let currentSteps = [];
+let editingStepId = null;
+let useTableView = true;
+
+document.getElementById("baseText").innerText = BASE;
+
+function el(id){ return document.getElementById(id); }
+
+function showMsg(text) { el("msgBox").innerText = text || ""; }
+
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+function setSelectedUI() {
+  el("selectedBadge").innerText = selectedWorkflowId === null ? "none" : "id=" + selectedWorkflowId;
+  const disabled = selectedWorkflowId === null;
+  el("btnRun").disabled = disabled;
+  el("btnLoadRuns").disabled = disabled;
+  el("btnReloadDetails").disabled = disabled;
+  el("btnSaveStep").disabled = disabled;
+}
+
+function criteriaHelp() {
+  const t = el("criteriaType").value;
+  if (t === "json_valid") el("criteriaHint").innerText = "Step passes if output parses as valid JSON.";
+  if (t === "contains") el("criteriaHint").innerText = "Step passes if output contains the keyword text.";
+  if (t === "regex") el("criteriaHint").innerText = "Step passes if output matches the regex pattern.";
+}
+el("criteriaType").addEventListener("change", criteriaHelp);
+criteriaHelp();
+
+async function safeJson(r) {
+  const txt = await r.text();
+  if (!r.ok) throw new Error(r.status + " " + txt);
+  return txt ? JSON.parse(txt) : null;
+}
+
+async function loadWorkflows() {
+  try {
+    const r = await fetch(BASE + "/workflows");
+    const data = await safeJson(r);
+
+    el("wfCount").innerText = data.items ? (data.items.length + " total") : "";
+    const box = el("workflowList");
+    box.innerHTML = "";
+
+    if (!data.items || data.items.length === 0) {
+      el("wfEmpty").classList.remove("hidden");
+      return;
+    }
+    el("wfEmpty").classList.add("hidden");
+
+    data.items.forEach(wf => {
+      const card = document.createElement("div");
+      const isSel = (selectedWorkflowId === wf.id);
+      card.className = "p-3 rounded-2xl border " + (isSel ? "border-slate-900 bg-slate-50" : "border-slate-200 bg-white hover:bg-slate-50") + " transition";
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-semibold">${escapeHtml(wf.name)}</div>
+            <div class="text-xs text-slate-500 mt-1">id=${wf.id}</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-open="${wf.id}">Open</button>
+            <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-rename="${wf.id}" data-oldname="${escapeHtml(wf.name)}">Rename</button>
+            <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-del="${wf.id}">Delete</button>
+          </div>
+        </div>
+      `;
+      box.appendChild(card);
+    });
+
+    box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => selectWorkflow(parseInt(b.dataset.open, 10)));
+    box.querySelectorAll("[data-rename]").forEach(b => b.onclick = () => renameWorkflow(parseInt(b.dataset.rename, 10), b.dataset.oldname));
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteWorkflow(parseInt(b.dataset.del, 10)));
+
+  } catch (e) {
+    alert("Failed to load workflows: " + e.message);
+  }
+}
+
+async function createWorkflow() {
+  const name = el("wfName").value.trim();
+  if (!name) { alert("Workflow name cannot be empty"); return; }
+
+  try {
+    const r = await fetch(BASE + "/workflows", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({name})
+    });
+    const data = await safeJson(r);
+    el("wfName").value = "";
+    await loadWorkflows();
+    selectWorkflow(data.id);
+  } catch (e) {
+    alert("Create failed: " + e.message);
+  }
+}
+
+function selectWorkflow(id) {
+  selectedWorkflowId = id;
+  editingStepId = null;
+  setEditMode(false);
+  setSelectedUI();
+  showMsg("Selected workflow id=" + id);
+  loadWorkflowDetails();
+  loadRuns();
+  loadWorkflows();
+}
+
+async function loadWorkflowDetails() {
+  if (selectedWorkflowId === null) return;
+  try {
+    const r = await fetch(`${BASE}/workflows/${selectedWorkflowId}`);
+    const data = await safeJson(r);
+
+    currentSteps = data.steps || [];
+    renderSteps(currentSteps);
+  } catch (e) {
+    alert("Load workflow details failed: " + e.message);
+  }
+}
+
+function renderSteps(steps) {
+  const box = el("stepsBox");
+
+  if (!steps || steps.length === 0) {
+    box.innerHTML = `<div class="text-sm text-slate-500">No steps yet. Add your first step.</div>`;
+    return;
+  }
+
+  if (useTableView) {
+    let html = `
+      <div class="overflow-auto border border-slate-200 rounded-2xl">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-600">
+            <tr>
+              <th class="text-left p-3 border-b border-slate-200">Order</th>
+              <th class="text-left p-3 border-b border-slate-200">Model</th>
+              <th class="text-left p-3 border-b border-slate-200">Criteria</th>
+              <th class="text-left p-3 border-b border-slate-200">Prompt</th>
+              <th class="text-left p-3 border-b border-slate-200">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    steps.forEach(s => {
+      const promptShort = escapeHtml(s.prompt || "");
+      const preview = promptShort.length > 220 ? (promptShort.slice(0,220) + "...") : promptShort;
+      const crit = `${escapeHtml(s.criteria_type)} : ${escapeHtml(s.criteria_value || "")}`;
+
+      html += `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 border-b border-slate-200 font-mono text-xs">${s.step_order}</td>
+          <td class="p-3 border-b border-slate-200">${escapeHtml(s.model)}</td>
+          <td class="p-3 border-b border-slate-200">${crit}</td>
+          <td class="p-3 border-b border-slate-200">${preview}</td>
+          <td class="p-3 border-b border-slate-200 whitespace-nowrap">
+            <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-edit="${s.id}">Edit</button>
+            <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-delstep="${s.id}">Delete</button>
+          </td>
+        </tr>
+      `;
+    });
+
+    html += `</tbody></table></div>`;
+    box.innerHTML = html;
+  } else {
+    let html = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    steps.forEach(s => {
+      html += `
+        <div class="border border-slate-200 rounded-2xl p-4 bg-white hover:bg-slate-50 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-xs text-slate-500">Step <span class="font-mono">${s.step_order}</span></div>
+              <div class="font-semibold">${escapeHtml(s.model)}</div>
+              <div class="mt-1 text-xs">
+                <span class="px-2 py-1 rounded-full bg-slate-100 border border-slate-200">
+                  ${escapeHtml(s.criteria_type)}${s.criteria_value ? ": " + escapeHtml(s.criteria_value) : ""}
+                </span>
+                <span class="ml-2 text-slate-500">retries: ${s.max_retries}</span>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-edit="${s.id}">Edit</button>
+              <button class="px-2 py-1 rounded-lg border border-slate-200 text-xs hover:bg-white" data-delstep="${s.id}">Delete</button>
+            </div>
+          </div>
+          <div class="mt-3 text-sm text-slate-700 whitespace-pre-wrap">${escapeHtml(s.prompt || "").slice(0, 400)}${(s.prompt||"").length > 400 ? "..." : ""}</div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    box.innerHTML = html;
+  }
+
+  box.querySelectorAll("[data-delstep]").forEach(b => b.onclick = () => deleteStep(parseInt(b.dataset.delstep, 10)));
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => startEditStep(parseInt(b.dataset.edit, 10)));
+}
+
+async function renameWorkflow(id, oldName) {
+  const name = prompt("New workflow name:", oldName);
+  if (!name) return;
+
+  try {
+    const r = await fetch(`${BASE}/workflows/${id}`, {
+      method: "PUT",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({name})
+    });
+    await safeJson(r);
+    await loadWorkflows();
+    if (selectedWorkflowId === id) loadWorkflowDetails();
+  } catch (e) {
+    alert("Rename failed: " + e.message);
+  }
+}
+
+async function deleteWorkflow(id) {
+  if (!confirm("Delete workflow " + id + "? This deletes its steps and runs too.")) return;
+
+  try {
+    const r = await fetch(`${BASE}/workflows/${id}`, { method: "DELETE" });
+    await safeJson(r);
+
+    if (selectedWorkflowId === id) {
+      selectedWorkflowId = null;
+      currentSteps = [];
+      editingStepId = null;
+      setEditMode(false);
+      el("stepsBox").innerHTML = `<div class="text-sm text-slate-500">No workflow selected.</div>`;
+      el("runsBox").innerHTML = "";
+    }
+    setSelectedUI();
+    await loadWorkflows();
+  } catch (e) {
+    alert("Delete failed: " + e.message);
+  }
+}
+
+async function deleteStep(stepId) {
+  if (!confirm("Delete step " + stepId + "?")) return;
+  try {
+    const r = await fetch(`${BASE}/steps/${stepId}`, { method: "DELETE" });
+    await safeJson(r);
+    await loadWorkflowDetails();
+  } catch (e) {
+    alert("Delete step failed: " + e.message);
+  }
+}
+
+function setEditMode(isEditing) {
+  if (isEditing) {
+    el("editorTitle").innerText = "Edit Step";
+    el("btnSaveStep").innerText = "Update Step";
+  } else {
+    el("editorTitle").innerText = "Add Step";
+    el("btnSaveStep").innerText = "Add Step";
+  }
+}
+
+function startEditStep(stepId) {
+  const s = currentSteps.find(x => x.id === stepId);
+  if (!s) { alert("Step not found"); return; }
+
+  editingStepId = stepId;
+  setEditMode(true);
+
+  el("stepModel").value = s.model;
+  el("stepPrompt").value = s.prompt;
+  el("criteriaType").value = s.criteria_type;
+  el("criteriaValue").value = s.criteria_value || "";
+  el("maxRetries").value = s.max_retries;
+
+  criteriaHelp();
+  showMsg("Editing step id=" + stepId + " (order " + s.step_order + ")");
+  window.scrollTo({top: document.body.scrollHeight, behavior: "smooth"});
+}
+
+function cancelEdit() {
+  editingStepId = null;
+  setEditMode(false);
+  el("stepPrompt").value = "";
+  el("criteriaValue").value = "";
+  el("maxRetries").value = 2;
+  showMsg("");
+  criteriaHelp();
+}
+
+async function addOrUpdateStep() {
+  if (selectedWorkflowId === null) { alert("Select a workflow first."); return; }
+
+  const model = el("stepModel").value.trim();
+  const prompt = el("stepPrompt").value.trim();
+  const criteria_type = el("criteriaType").value.trim();
+  const criteria_value = el("criteriaValue").value.trim();
+  const max_retries = parseInt(el("maxRetries").value, 10);
+
+  if (!prompt) { alert("Prompt cannot be empty"); return; }
+  if (criteria_type !== "json_valid" && !criteria_value) {
+    alert("criteria_value required for contains/regex");
+    return;
+  }
+
+  const payload = {
+    model,
+    prompt,
+    criteria_type,
+    criteria_value: criteria_type === "json_valid" ? "" : criteria_value,
+    max_retries,
+    context_mode: "full"
+  };
+
+  try {
+    if (editingStepId !== null) {
+      const r = await fetch(`${BASE}/steps/${editingStepId}`, {
+        method: "PUT",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload)
+      });
+      await safeJson(r);
+      showMsg("Updated step id=" + editingStepId);
+      cancelEdit();
+      await loadWorkflowDetails();
+      return;
+    }
+
+    const r = await fetch(`${BASE}/workflows/${selectedWorkflowId}/steps`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(payload)
+    });
+    const data = await safeJson(r);
+    showMsg("Added step_order=" + data.step_order + " (id=" + data.id + ")");
+    cancelEdit();
+    await loadWorkflowDetails();
+  } catch (e) {
+    alert("Save step failed: " + e.message);
+  }
+}
+
+async function runSelected() {
+  if (selectedWorkflowId === null) { alert("Select a workflow first."); return; }
+
+  try {
+    const r = await fetch(`${BASE}/workflows/${selectedWorkflowId}/run`, { method: "POST" });
+    const data = await safeJson(r);
+    window.location.href = `run.html?run_id=${data.run_id}`;
+  } catch (e) {
+    alert("Run failed: " + e.message);
+  }
+}
+
+async function loadRuns() {
+  if (selectedWorkflowId === null) { el("runsBox").innerHTML = ""; return; }
+
+  try {
+    const r = await fetch(`${BASE}/workflows/${selectedWorkflowId}/runs`);
+    const data = await safeJson(r);
+
+    const items = data.items || [];
+    if (items.length === 0) {
+      el("runsBox").innerHTML = `<div class="text-sm text-slate-500 mt-3">No runs yet.</div>`;
+      return;
+    }
+
+    let html = `
+      <div class="mt-3">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Run History</div>
+        <div class="overflow-auto border border-slate-200 rounded-2xl">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600">
+              <tr>
+                <th class="text-left p-3 border-b border-slate-200">Run ID</th>
+                <th class="text-left p-3 border-b border-slate-200">Status</th>
+                <th class="text-left p-3 border-b border-slate-200">Created</th>
+                <th class="text-left p-3 border-b border-slate-200">Open</th>
+              </tr>
+            </thead>
+            <tbody>
+    `;
+    items.forEach(rn => {
+      const status = escapeHtml(rn.status || "");
+      const badge =
+        status === "success" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+        status === "failed" ? "bg-rose-50 text-rose-700 border-rose-200" :
+        "bg-slate-100 text-slate-700 border-slate-200";
+
+      html += `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 border-b border-slate-200 font-mono text-xs">${rn.id}</td>
+          <td class="p-3 border-b border-slate-200">
+            <span class="px-2 py-1 rounded-full border ${badge} text-xs">${status}</span>
+          </td>
+          <td class="p-3 border-b border-slate-200 text-xs text-slate-600">${escapeHtml(rn.created_at || "")}</td>
+          <td class="p-3 border-b border-slate-200">
+            <a class="text-sm text-slate-900 underline" href="run.html?run_id=${rn.id}">View</a>
+          </td>
+        </tr>
+      `;
+    });
+    html += `</tbody></table></div></div>`;
+    el("runsBox").innerHTML = html;
+
+  } catch (e) {
+    alert("Load runs failed: " + e.message);
+  }
+}
+
+el("btnCreateWf").onclick = createWorkflow;
+el("btnRefresh").onclick = () => { loadWorkflows(); if (selectedWorkflowId) { loadWorkflowDetails(); loadRuns(); } };
+el("btnReloadDetails").onclick = loadWorkflowDetails;
+el("btnToggleView").onclick = () => { useTableView = !useTableView; renderSteps(currentSteps); };
+el("btnRun").onclick = runSelected;
+el("btnLoadRuns").onclick = loadRuns;
+el("btnCancelEdit").onclick = cancelEdit;
+el("btnSaveStep").onclick = addOrUpdateStep;
+
+setSelectedUI();
+loadWorkflows();
+</script>
+</body>
+</html>

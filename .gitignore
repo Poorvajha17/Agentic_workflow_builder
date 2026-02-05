@@ -1,0 +1,11 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Database (optional – remove if you want DB in git)
+*.db
+
+# OS / Editor
+.DS_Store
+.vscode/

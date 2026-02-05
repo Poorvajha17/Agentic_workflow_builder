@@ -1,0 +1,206 @@
+<!-- run.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Workflow Run</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm">← Back</a>
+        <div>
+          <div class="text-lg font-semibold leading-tight">Workflow Run</div>
+          <div class="text-xs text-slate-500">Live polling · backend <span class="font-mono">http://127.0.0.1:8000</span></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnCopy" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm">Copy latest output</button>
+        <button id="btnRefresh" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-slate-500">Run</div>
+          <div class="font-mono text-sm" id="runIdText"></div>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <span id="statusBadge" class="px-3 py-1 rounded-full border bg-slate-100 border-slate-200 text-sm">unknown</span>
+          <span class="text-sm text-slate-600">Step: <span class="font-mono" id="stepText">-</span></span>
+          <span class="text-sm text-slate-600">Created: <span class="font-mono" id="createdText">-</span></span>
+          <span class="text-sm text-slate-600">Finished: <span class="font-mono" id="finishedText">-</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-5 grid grid-cols-12 gap-5">
+      <section class="col-span-12 lg:col-span-8">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <h2 class="text-lg font-semibold">Attempts (includes retries)</h2>
+          <p class="text-sm text-slate-500">Click a row to preview full output below.</p>
+
+          <div class="mt-4 overflow-auto border border-slate-200 rounded-2xl" id="attemptsTable">
+            <div class="text-sm text-slate-500 p-4">No attempts yet…</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="col-span-12 lg:col-span-4">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <h2 class="text-lg font-semibold">Latest Output</h2>
+          <p class="text-sm text-slate-500">Most recent attempt output.</p>
+
+          <pre id="latestOutput" class="mt-4 text-xs bg-slate-50 border border-slate-200 rounded-2xl p-3 overflow-auto whitespace-pre-wrap"></pre>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+const BASE = "http://127.0.0.1:8000";
+const params = new URLSearchParams(window.location.search);
+const runId = params.get("run_id");
+
+let lastOutput = "";
+
+function el(id){ return document.getElementById(id); }
+
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+async function safeJson(r) {
+  const txt = await r.text();
+  if (!r.ok) throw new Error(r.status + " " + txt);
+  return txt ? JSON.parse(txt) : null;
+}
+
+function setBadge(status) {
+  const b = el("statusBadge");
+  b.textContent = status || "unknown";
+  b.className = "px-3 py-1 rounded-full border text-sm " +
+    (status === "success" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+     status === "failed" ? "bg-rose-50 text-rose-700 border-rose-200" :
+     status === "running" ? "bg-amber-50 text-amber-700 border-amber-200" :
+     "bg-slate-100 text-slate-700 border-slate-200");
+}
+
+function render(run, attempts) {
+  el("runIdText").textContent = runId || "";
+  setBadge(run.status);
+  el("stepText").textContent = run.current_step_order ?? "-";
+  el("createdText").textContent = run.created_at || "-";
+  el("finishedText").textContent = run.finished_at || "-";
+
+  if (!attempts || attempts.length === 0) {
+    el("attemptsTable").innerHTML = `<div class="text-sm text-slate-500 p-4">No attempts yet…</div>`;
+    el("latestOutput").textContent = "";
+    lastOutput = "";
+    return;
+  }
+
+  let html = `
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-slate-600">
+        <tr>
+          <th class="text-left p-3 border-b border-slate-200">Step</th>
+          <th class="text-left p-3 border-b border-slate-200">Attempt</th>
+          <th class="text-left p-3 border-b border-slate-200">Passed</th>
+          <th class="text-left p-3 border-b border-slate-200">Model</th>
+          <th class="text-left p-3 border-b border-slate-200">Tokens</th>
+          <th class="text-left p-3 border-b border-slate-200">Cost ($)</th>
+          <th class="text-left p-3 border-b border-slate-200">Fail reason</th>
+          <th class="text-left p-3 border-b border-slate-200">Output (short)</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  attempts.forEach((a, idx) => {
+    const passed = a.passed ? `<span class="px-2 py-1 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">YES</span>`
+                            : `<span class="px-2 py-1 rounded-full border bg-rose-50 text-rose-700 border-rose-200 text-xs">NO</span>`;
+    const shortOut = (a.output_text || "").slice(0, 180).replaceAll("\n", " ");
+    const tokens = (a.total_tokens ?? 0);
+    const cost = Number(a.cost_usd ?? 0).toFixed(6);
+    const rowId = "row_" + idx;
+
+    html += `
+      <tr id="${rowId}" class="hover:bg-slate-50 cursor-pointer">
+        <td class="p-3 border-b border-slate-200 font-mono text-xs">${a.step_order}</td>
+        <td class="p-3 border-b border-slate-200 font-mono text-xs">${a.attempt_no}</td>
+        <td class="p-3 border-b border-slate-200">${passed}</td>
+        <td class="p-3 border-b border-slate-200">${escapeHtml(a.model_used || "")}</td>
+        <td class="p-3 border-b border-slate-200 font-mono text-xs">${tokens}</td>
+        <td class="p-3 border-b border-slate-200 font-mono text-xs">${cost}</td>
+        <td class="p-3 border-b border-slate-200 text-xs text-slate-600">${escapeHtml(a.fail_reason || "")}</td>
+        <td class="p-3 border-b border-slate-200 text-xs text-slate-700">${escapeHtml(shortOut)}${(a.output_text || "").length > 180 ? "..." : ""}</td>
+      </tr>
+    `;
+  });
+
+  html += `</tbody></table>`;
+  el("attemptsTable").innerHTML = html;
+
+  // default latest
+  const last = attempts[attempts.length - 1];
+  lastOutput = last.output_text || "";
+  el("latestOutput").textContent = lastOutput;
+
+  // click to preview
+  attempts.forEach((a, idx) => {
+    const row = document.getElementById("row_" + idx);
+    row.onclick = () => {
+      lastOutput = a.output_text || "";
+      el("latestOutput").textContent = lastOutput;
+    };
+  });
+}
+
+async function poll() {
+  try {
+    const r = await fetch(`${BASE}/runs/${runId}`);
+    const data = await safeJson(r);
+
+    render(data.run, data.attempts);
+
+    if (data.run.status === "running") {
+      setTimeout(poll, 1800);
+    }
+  } catch (e) {
+    setBadge("error");
+    el("latestOutput").textContent = "Error: " + e.message;
+  }
+}
+
+el("btnRefresh").onclick = poll;
+el("btnCopy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(lastOutput || "");
+    el("btnCopy").textContent = "Copied!";
+    setTimeout(() => el("btnCopy").textContent = "Copy latest output", 900);
+  } catch {
+    alert("Copy failed (browser permission).");
+  }
+};
+
+if (!runId) {
+  el("latestOutput").textContent = "Missing run_id in URL.";
+  setBadge("error");
+} else {
+  poll();
+}
+</script>
+</body>
+</html>
